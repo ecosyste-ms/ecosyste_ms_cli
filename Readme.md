@@ -87,6 +87,6 @@ Use `--help` with any command for detailed usage and examples.
 
 ## Documentation
 
-- [Development Guide](docs/DEVELOPMENT.md) - Information about development, testing, and release processes
+- [Development Guide](docs/Development.md) - Information about development, testing, and release processes
 - [MCP Server](docs/MCP.md) - **[Experimental]** Model Context Protocol server for AI assistants
 - [License](LICENSE) - MIT License details
