@@ -151,3 +151,37 @@ def test_get_project_packages_removed_upstream(runner):
     result = runner.invoke(cli, ["awesome", "get_project_packages"])
     assert result.exit_code == 2
     assert "No such command 'get_project_packages'" in result.output
+
+
+class TestLookupUrlValidation:
+    """Lookups register unknown URLs upstream, so a value that isn't a URL must not reach the API."""
+
+    @pytest.mark.parametrize("command", ["lookup_list", "lookup_project"])
+    def test_non_url_is_rejected(self, runner, mock_api_factory, command):
+        result = runner.invoke(cli, ["awesome", command, "--url", "not-a-url"])
+
+        assert result.exit_code == 1
+        assert "http(s) URL" in result.stderr
+        mock_api_factory.call.assert_not_called()
+
+    @pytest.mark.parametrize("command", ["lookup_list", "lookup_project"])
+    def test_url_without_scheme_suggests_https(self, runner, mock_api_factory, command):
+        result = runner.invoke(cli, ["awesome", command, "--url", "github.com/sindresorhus/awesome"])
+
+        assert result.exit_code == 1
+        assert "https://github.com/sindresorhus/awesome" in result.stderr
+        mock_api_factory.call.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "command,url",
+        [
+            ("lookup_list", "https://github.com/sindresorhus/awesome"),
+            ("lookup_list", "https://github.com/sindresorhus/awesome/"),
+            ("lookup_project", "http://gitlab.com/group/project"),
+        ],
+    )
+    def test_http_urls_are_passed_through(self, runner, mock_api_factory, command, url):
+        result = runner.invoke(cli, ["awesome", command, "--url", url])
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"url": url}
