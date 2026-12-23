@@ -17,7 +17,6 @@ ENV/
 .claude/
 CLAUDE.md
 improvements.txt
-claude_mcp_config.json
 
 # Environment
 .env

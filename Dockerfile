@@ -8,9 +8,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy project files
-COPY pyproject.toml setup.py ./
+COPY pyproject.toml Readme.md LICENSE ./
 COPY ecosystems_cli/ ./ecosystems_cli/
-COPY README.md LICENSE ./
 
 # Install Python dependencies
 RUN pip install --no-cache-dir --upgrade pip && \
@@ -20,8 +19,5 @@ RUN pip install --no-cache-dir --upgrade pip && \
 RUN useradd -m -s /bin/bash appuser
 USER appuser
 
-# Expose MCP server (if needed for network access)
-EXPOSE 8000
-
-# Run MCP server by default
-CMD ["python", "-m", "ecosystems_cli.mcp_server"]
+ENTRYPOINT ["ecosystems"]
+CMD ["--help"]

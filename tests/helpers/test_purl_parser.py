@@ -2,11 +2,9 @@
 
 import pytest
 
-from ecosystems_cli.exceptions import InvalidParameterError
 from ecosystems_cli.helpers.purl_parser import (
     PASS_THROUGH_PURL_FIELDS,
     normalize_purl,
-    normalize_purl_fields,
     parse_purl,
     parse_purl_with_version,
     purl_type_to_registry,
@@ -272,41 +270,6 @@ def test_normalize_purl_error_message():
     assert str(excinfo.value) == (
         "Invalid PURL: 'invalid-purl'. Expected format: pkg:type/name[@version] (e.g. pkg:npm/lodash@4.17.21)."
     )
-
-
-class TestNormalizePurlFields:
-    def test_normalizes_string_field(self):
-        params = {"purl": "pkg:NPM/Lodash@4.17.21", "other": "x"}
-        assert normalize_purl_fields("packages", "lookupPurl", params) == {
-            "purl": "pkg:npm/lodash@4.17.21",
-            "other": "x",
-        }
-        assert params["purl"] == "pkg:NPM/Lodash@4.17.21", "input must not be mutated"
-
-    def test_normalizes_each_list_item(self):
-        body = {"purls": ["pkg:NPM/Lodash", "pkg:npm/@babel/core"], "ecosystem": "npm"}
-        assert normalize_purl_fields("packages", "bulkLookupPackages", body) == {
-            "purls": ["pkg:npm/lodash", "pkg:npm/%40babel/core"],
-            "ecosystem": "npm",
-        }
-
-    def test_invalid_purl_raises_invalid_parameter_error(self):
-        with pytest.raises(InvalidParameterError) as excinfo:
-            normalize_purl_fields("packages", "bulkLookupPurls", {"purls": ["pkg:npm/lodash", "invalid-purl"]})
-        assert excinfo.value.parameter_name == "purls"
-        assert "Invalid PURL: 'invalid-purl'" in str(excinfo.value)
-
-    @pytest.mark.parametrize(
-        "api, operation_id, params",
-        [
-            ("packages", "lookupPackage", {"purl": "not-touched"}),  # API reports bad PURLs itself
-            ("packages", "lookupPurl", {"other": "x"}),
-            ("packages", "lookupPurl", {}),
-            ("packages", "lookupPurl", None),
-        ],
-    )
-    def test_leaves_other_params_alone(self, api, operation_id, params):
-        assert normalize_purl_fields(api, operation_id, params) == params
 
 
 @pytest.mark.parametrize("api, operation_id", sorted(PASS_THROUGH_PURL_FIELDS))
