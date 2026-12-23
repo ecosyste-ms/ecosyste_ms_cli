@@ -28,6 +28,7 @@ class PackagesOperationHandler(OperationHandler):
         "getRegistryPackageDependentPackageKinds": [("registryName", ["registryname"]), ("packageName", ["packagename"])],
         "getRegistryPackageRelatedPackages": [("registryName", ["registryname"]), ("packageName", ["packagename"])],
         "getRegistryPackageLatestVersion": [("registryName", ["registryname"]), ("packageName", ["packagename"])],
+        "getRegistryPackageTags": [("registryName", ["registryname"]), ("packageName", ["packagename"])],
         "getRegistryPackageVersionNumbers": [("registryName", ["registryname"]), ("packageName", ["packagename"])],
         "getRegistryPackageVersions": [("registryName", ["registryname"]), ("packageName", ["packagename"])],
         "getRegistryPackageVersion": [

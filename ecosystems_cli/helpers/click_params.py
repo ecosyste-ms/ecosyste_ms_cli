@@ -1,6 +1,6 @@
 """Shared utilities for building Click parameter decorators from OpenAPI parameters."""
 
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 import click
 
@@ -78,6 +78,26 @@ def build_body_decorators(request_body: dict) -> Tuple[List, List[str]]:
     return decorators, body_params
 
 
+def _array_option_name(param_name: str) -> str:
+    """Option name for an array query parameter: Rails-style ``name[]`` drops the brackets."""
+    return param_name[:-2] if param_name.endswith("[]") else param_name
+
+
+def array_query_params(parameters: List[dict]) -> Dict[str, str]:
+    """Map each array query parameter's Click keyword argument to its spec name.
+
+    ``build_click_decorators`` turns an array query parameter such as
+    ``keywords[]`` into a repeatable ``--keywords`` option, whose values arrive
+    as a tuple under ``keywords``. Callers use this map to send them as a list
+    under the spec name, which ``requests`` repeats (``keywords[]=a&keywords[]=b``).
+    """
+    return {
+        _array_option_name(p["name"]).replace("-", "_"): p["name"]
+        for p in parameters
+        if p.get("in") == "query" and p.get("schema", {}).get("type") == "array"
+    }
+
+
 def build_click_decorators(parameters: List[dict]) -> List:
     """Build click decorators from OpenAPI parameters.
 
@@ -103,6 +123,20 @@ def build_click_decorators(parameters: List[dict]) -> List:
 
         if param_in == "path":
             click_decorators.append(click.argument(param_name))
+        elif param_in == "query" and param_type == "array":
+            # A repeatable option; "keywords[]" becomes --keywords. The values
+            # go back under the spec name via array_query_params().
+            name = _array_option_name(param_name)
+            click_decorators.append(
+                click.option(
+                    f"--{name.replace('_', '-')}",
+                    name.replace("-", "_"),
+                    multiple=True,
+                    type=NON_EMPTY_STRING,
+                    help=param_description,
+                    required=param_required,
+                )
+            )
         elif param_in == "query":
             click_type = None
             if param_type == "integer":
