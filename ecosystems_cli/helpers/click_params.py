@@ -25,6 +25,10 @@ NON_EMPTY_STRING = NonEmptyString()
 # lists of them, so ``sort`` stays free text rather than becoming a Choice.
 FREE_TEXT_ENUM_PARAMS = frozenset({"sort"})
 
+# A boolean option takes an optional value: a bare ``--compact`` means true,
+# and ``--compact true``/``--compact false`` keep working.
+OPTIONAL_BOOL = {"type": bool, "is_flag": False, "flag_value": True, "metavar": "[BOOLEAN]"}
+
 
 def build_body_decorators(request_body: dict) -> Tuple[List, List[str]]:
     """Build click option decorators for an operation's JSON request body.
@@ -65,18 +69,16 @@ def build_body_decorators(request_body: dict) -> Tuple[List, List[str]]:
                 )
             )
         else:
-            click_type = None
-            if prop_type == "integer":
-                click_type = int
-            elif prop_type == "boolean":
-                click_type = bool
+            type_kwargs = {"type": int} if prop_type == "integer" else {"type": None}
+            if prop_type == "boolean":
+                type_kwargs = OPTIONAL_BOOL
             decorators.append(
                 click.option(
                     f"--{option_name}",
                     prop_name,
-                    type=click_type,
                     help=description,
                     required=prop_name in required,
+                    **type_kwargs,
                 )
             )
 
@@ -152,8 +154,6 @@ def build_click_decorators(parameters: List[dict]) -> List:
                     click_type = click.IntRange(min=1, max=INT64_MAX)
                 else:
                     click_type = int
-            elif param_type == "boolean":
-                click_type = bool
             elif param_type == "string" and param_schema.get("enum") and param_name not in FREE_TEXT_ENUM_PARAMS:
                 # Off-list values are often ignored upstream, so a typo looks like
                 # an empty result. Case-insensitive; the spec's spelling is sent.
@@ -162,12 +162,13 @@ def build_click_decorators(parameters: List[dict]) -> List:
                 # An empty value is sent as "param=" and silently ignored upstream.
                 click_type = NON_EMPTY_STRING
 
+            type_kwargs = OPTIONAL_BOOL if param_type == "boolean" else {"type": click_type}
             option_decorator = click.option(
                 f"--{python_param_name}",
                 param_name.replace("-", "_"),
-                type=click_type,
                 help=param_description,
                 required=param_required,
+                **type_kwargs,
             )
             click_decorators.append(option_decorator)
 

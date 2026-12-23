@@ -1412,6 +1412,39 @@ class TestPackagesCommands:
         assert result.exit_code == 0, result.output
         assert mock_api_factory.call.call_args.kwargs["query_params"] == {"sort": "id"}
 
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_boolean_options_work_as_bare_flags(self, mock_print_output, mock_api_factory):
+        """`--compact` alone means true; it used to fail with "requires an argument"."""
+        mock_api_factory.call.return_value = []
+
+        result = self.runner.invoke(
+            self.packages_group,
+            ["lookup_package", "--compact", "--purl", "pkg:npm/express"],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"compact": True, "purl": "pkg:npm/express"}
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_boolean_options_still_take_an_explicit_value(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = {"total": 0, "results": [], "facets": {}}
+
+        result = self.runner.invoke(
+            self.packages_group,
+            ["search_packages", "--q", "x", "--critical", "false"],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"q": "x", "critical": False}
+
+    def test_boolean_option_help_shows_the_value_is_optional(self):
+        result = self.runner.invoke(self.packages_group, ["lookup_package", "--help"])
+        assert "--compact [BOOLEAN]" in result.output
+
 
 def test_every_pass_through_purl_field_has_a_validating_cli_option():
     """The CLI validates every PASS_THROUGH_PURL_FIELDS entry, for any API."""
