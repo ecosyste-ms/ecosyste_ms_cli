@@ -253,6 +253,19 @@ _FORMATTERS = {
 }
 
 
+def _rows_of(data: Any) -> Any:
+    """The rows to tabulate: a ``results`` list in place of the envelope around it.
+
+    Search answers ``{"total", "results", "facets"}``; tabulating that object
+    would collapse every result into one cell. Only a ``results`` key counts:
+    other list fields (a package's ``maintainers``) are part of a single record.
+    The JSON formats keep the whole response.
+    """
+    if isinstance(data, dict) and isinstance(data.get("results"), list):
+        return data["results"]
+    return data
+
+
 def print_output(data: Any, format_type: str = DEFAULT_OUTPUT_FORMAT, console: Console = None, api_name: str = None):
     """Print data in the specified format.
 
@@ -269,6 +282,8 @@ def print_output(data: Any, format_type: str = DEFAULT_OUTPUT_FORMAT, console: C
 
     # Get the formatter function from the registry
     formatter = _FORMATTERS.get(format_type, _format_table)
+    if formatter in (_format_table, _format_tsv):
+        data = _rows_of(data)
     if formatter is _format_table:
         formatter(data, console, api_name)
     else:

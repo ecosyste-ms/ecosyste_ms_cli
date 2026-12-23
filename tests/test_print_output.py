@@ -375,3 +375,42 @@ def test_json_utc_datetime_serializes_with_z_suffix(capsys):
 
     out = capsys.readouterr().out
     assert '"2022-04-04T15:19:23.081000Z"' in out
+
+
+SEARCH_RESPONSE = {
+    "total": 2,
+    "results": [{"name": "httpie", "ecosystem": "pypi"}, {"name": "http-prompt", "ecosystem": "pypi"}],
+    "facets": {"ecosystems": {"pypi": 2}},
+}
+
+
+def test_tsv_renders_rows_of_a_results_envelope(capsys):
+    """A {"total", "results", "facets"} response is tabulated by its results, one row each."""
+    print_output(SEARCH_RESPONSE, format_type="tsv")
+    assert capsys.readouterr().out.splitlines() == ["name\tecosystem", "httpie\tpypi", "http-prompt\tpypi"]
+
+
+def test_table_renders_rows_of_a_results_envelope():
+    from io import StringIO
+
+    output = StringIO()
+    print_output(SEARCH_RESPONSE, format_type="table", console=Console(file=output, width=120), api_name="packages")
+    text = output.getvalue()
+    # One row per result under the result's own columns, not a Field/Value table of the envelope.
+    assert "Name" in text and "Field" not in text
+    assert "httpie" in text and "http-prompt" in text
+
+
+def test_json_formats_keep_the_whole_results_envelope(capsys):
+    import json
+
+    print_output(SEARCH_RESPONSE, format_type="json")
+    assert json.loads(capsys.readouterr().out) == SEARCH_RESPONSE
+    print_output(SEARCH_RESPONSE, format_type="jsonl")
+    assert json.loads(capsys.readouterr().out) == SEARCH_RESPONSE
+
+
+def test_a_record_with_other_list_fields_is_not_unwrapped(capsys):
+    """Only a "results" list is an envelope; a package's maintainers list is part of the record."""
+    print_output({"name": "express", "maintainers": [{"login": "a"}]}, format_type="tsv")
+    assert capsys.readouterr().out.splitlines()[0].split("\t")[0] == "name"
