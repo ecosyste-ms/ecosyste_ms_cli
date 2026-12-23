@@ -567,3 +567,26 @@ class TestAdvisoriesPatchAndDownstreamCommands:
         assert mock_api_factory.call.call_args.args == ("advisories", "getAdvisoryDownstreamReleases")
         assert mock_api_factory.call.call_args.kwargs["path_params"] == {"advisoryUUID": "some-uuid"}
         assert mock_api_factory.call.call_args.kwargs["query_params"] == {"page": 2}
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    def test_get_patches_rejects_a_distribution_outside_the_spec_enum(self, mock_api_factory):
+        """The API answers an unknown distribution with an empty list, which looks like "no patches"."""
+        result = self._invoke(["get_patches", "--distribution", "debain"])
+
+        assert result.exit_code == 2
+        assert "'debain' is not one of 'debian', 'homebrew', 'ubuntu'" in result.output
+        mock_api_factory.call.assert_not_called()
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_get_patches_distribution_ignores_case(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = []
+
+        result = self._invoke(["get_patches", "--distribution", "Debian"])
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"distribution": "debian"}
+
+    def test_get_patches_help_lists_distributions(self):
+        result = self._invoke(["get_patches", "--help"])
+        assert "[debian|homebrew|ubuntu]" in result.output

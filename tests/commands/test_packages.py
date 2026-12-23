@@ -1397,6 +1397,21 @@ class TestPackagesCommands:
         assert result.exit_code == 0, result.output
         assert mock_api_factory.call.call_args.kwargs["query_params"] == {"purl": "pkg:npm/express", "compact": True}
 
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_sort_stays_free_text(self, mock_print_output, mock_api_factory):
+        """The packages API accepts sort columns beyond the spec's enum (e.g. id), so --sort isn't a choice."""
+        mock_api_factory.call.return_value = []
+
+        result = self.runner.invoke(
+            self.packages_group,
+            ["get_registry_packages", "npmjs.org", "--sort", "id"],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"sort": "id"}
+
 
 def test_every_pass_through_purl_field_has_a_validating_cli_option():
     """The CLI validates every PASS_THROUGH_PURL_FIELDS entry, for any API."""

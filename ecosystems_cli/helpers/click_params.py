@@ -20,6 +20,11 @@ class NonEmptyString(click.ParamType):
 
 NON_EMPTY_STRING = NonEmptyString()
 
+# Query parameters whose spec enum is not the whole story: the packages API
+# sorts by columns beyond its documented list (e.g. ``id``) and by comma-separated
+# lists of them, so ``sort`` stays free text rather than becoming a Choice.
+FREE_TEXT_ENUM_PARAMS = frozenset({"sort"})
+
 
 def build_body_decorators(request_body: dict) -> Tuple[List, List[str]]:
     """Build click option decorators for an operation's JSON request body.
@@ -149,6 +154,10 @@ def build_click_decorators(parameters: List[dict]) -> List:
                     click_type = int
             elif param_type == "boolean":
                 click_type = bool
+            elif param_type == "string" and param_schema.get("enum") and param_name not in FREE_TEXT_ENUM_PARAMS:
+                # Off-list values are often ignored upstream, so a typo looks like
+                # an empty result. Case-insensitive; the spec's spelling is sent.
+                click_type = click.Choice(param_schema["enum"], case_sensitive=False)
             elif param_type == "string":
                 # An empty value is sent as "param=" and silently ignored upstream.
                 click_type = NON_EMPTY_STRING
