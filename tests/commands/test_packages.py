@@ -1324,6 +1324,79 @@ class TestPackagesCommands:
         assert "Invalid PURL: 'invalid-purl'" in result.output
         mock_api_factory.call.assert_not_called()
 
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_search_packages_sends_repeated_keywords_under_spec_name(self, mock_print_output, mock_api_factory):
+        """The spec's array parameter is "keywords[]"; the CLI exposes it as a repeatable --keywords."""
+        mock_api_factory.call.return_value = {"total": 0, "results": [], "facets": {}}
+
+        result = self.runner.invoke(
+            self.packages_group,
+            ["search_packages", "--q", "http", "--keywords", "cli", "--keywords", "python", "--critical", "true"],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        mock_api_factory.call.assert_called_once_with(
+            "packages",
+            "searchPackages",
+            path_params={},
+            query_params={"q": "http", "keywords[]": ["cli", "python"], "critical": True},
+            timeout=mock.ANY,
+            mailto=mock.ANY,
+            base_url=mock.ANY,
+        )
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_search_packages_without_keywords_sends_no_keywords_param(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = {"total": 0, "results": [], "facets": {}}
+
+        result = self.runner.invoke(
+            self.packages_group,
+            ["search_packages", "--q", "http"],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"q": "http"}
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_get_registry_package_tags_maps_path_params(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = []
+
+        result = self.runner.invoke(
+            self.packages_group,
+            ["get_registry_package_tags", "npmjs.org", "express", "--per-page", "5"],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        mock_api_factory.call.assert_called_once_with(
+            "packages",
+            "getRegistryPackageTags",
+            path_params={"registryName": "npmjs.org", "packageName": "express"},
+            query_params={"per_page": 5},
+            timeout=mock.ANY,
+            mailto=mock.ANY,
+            base_url=mock.ANY,
+        )
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_lookup_package_passes_compact(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = []
+
+        result = self.runner.invoke(
+            self.packages_group,
+            ["lookup_package", "--purl", "pkg:npm/express", "--compact", "true"],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"purl": "pkg:npm/express", "compact": True}
+
 
 def test_every_pass_through_purl_field_has_a_validating_cli_option():
     """The CLI validates every PASS_THROUGH_PURL_FIELDS entry, for any API."""

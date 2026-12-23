@@ -7,7 +7,11 @@ import click
 
 from ecosystems_cli.commands.decorators import common_options
 from ecosystems_cli.commands.purl_options import use_purl_type
-from ecosystems_cli.helpers.click_params import build_body_decorators, build_click_decorators
+from ecosystems_cli.helpers.click_params import (
+    array_query_params,
+    build_body_decorators,
+    build_click_decorators,
+)
 from ecosystems_cli.helpers.load_api_spec import load_api_spec
 from ecosystems_cli.helpers.purl_parser import PASS_THROUGH_PURL_FIELDS
 
@@ -138,6 +142,7 @@ class APICommandGenerator:
     ):
         """Create a command with parameters and/or a JSON request body."""
         click_decorators = APICommandGenerator._build_click_decorators(parameters)
+        array_params = array_query_params(parameters)
         body_params: List[str] = []
         if request_body:
             body_decorators, body_params = build_body_decorators(request_body)
@@ -151,6 +156,11 @@ class APICommandGenerator:
                 from ecosystems_cli.commands.execution import execute_api_call, update_context
 
                 update_context(ctx, timeout, format, domain, mailto)
+                # Repeatable options arrive as tuples, empty when not given.
+                for kwarg, spec_name in array_params.items():
+                    values = kwargs.pop(kwarg, ())
+                    if values:
+                        kwargs[spec_name] = list(values)
                 execute_api_call(ctx, api_name, operation_id=op_id, call_args=args, call_kwargs=kwargs, body_keys=body_keys)
 
             # command_impl is already a click.Command here, so each decorator

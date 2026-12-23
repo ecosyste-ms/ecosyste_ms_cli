@@ -36,7 +36,7 @@ advisories = APICommandGenerator.create_api_group("advisories")
 @click.option("--updated-after", type=str, default=None, help="filter by updated_at after given time")
 @click.option("--sort", type=str, default=None, help="Comma-separated columns to sort by (default: published_at)")
 @click.option("--order", type=str, default=None, help="Comma-separated asc/desc per sort column (default: desc)")
-@click.option("--source", type=str, default=None, help="Source to filter by (e.g. github, erlef, cpansa)")
+@click.option("--source", type=str, default=None, help="Source to filter by (e.g. github, erlef, cpansa, osv)")
 @common_options
 @click.pass_context
 def get_advisories(
@@ -114,10 +114,20 @@ def get_advisories(
 @override_auto_command(
     advisories,
     "lookup_advisories",
-    help="lookup advisories by Package URL (PURL) or repository URL (one of the two is required)",
+    help=(
+        "lookup advisories by Package URL (PURL), repository URL or CPE. One is required; "
+        "when several are given, the API uses the first of purl, repository URL, CPE."
+    ),
 )
 @click.option("--purl", type=str, default=None, help="Package URL (PURL). Example: pkg:npm/lodash@4.17.20")
 @click.option("--repository-url", type=str, default=None, help="Source repository URL. Example: https://github.com/rails/rails")
+@click.option(
+    "--cpe",
+    type=str,
+    default=None,
+    help="CPE 2.3 name with a vendor and product; * in the version field matches all versions. "
+    "Example: cpe:2.3:a:argoproj:argo_workflows:4.0.6:*:*:*:*:go:*:*",
+)
 @common_options
 @click.pass_context
 def lookup_advisories(
@@ -128,16 +138,17 @@ def lookup_advisories(
     mailto: Optional[str],
     purl: Optional[str],
     repository_url: Optional[str],
+    cpe: Optional[str],
 ):
-    """Lookup advisories by PURL or repository URL.
+    """Lookup advisories by PURL, repository URL or CPE.
 
-    The API requires one of purl/repository_url; validate locally so the
+    The API requires one of purl/repository_url/cpe; validate locally so the
     mistake is a usage error instead of a doomed network round-trip.
     """
     update_context(ctx, timeout, format, domain, mailto)
 
-    if not purl and not repository_url:
-        raise click.UsageError("One of --purl or --repository-url is required.")
+    if not (purl or repository_url or cpe):
+        raise click.UsageError("One of --purl, --repository-url or --cpe is required.")
 
-    kwargs = build_kwargs(purl=purl, repository_url=repository_url)
+    kwargs = build_kwargs(purl=purl, repository_url=repository_url, cpe=cpe)
     execute_api_call(ctx, "advisories", operation_id="lookupAdvisories", call_args=(), call_kwargs=kwargs)
