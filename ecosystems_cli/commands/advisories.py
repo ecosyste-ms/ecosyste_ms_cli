@@ -1,5 +1,6 @@
 """Commands for the advisories API."""
 
+import re
 from typing import Optional
 
 import click
@@ -11,6 +12,28 @@ from ecosystems_cli.helpers.build_kwargs import build_kwargs
 from ecosystems_cli.helpers.purl_parser import apply_purl
 
 advisories = APICommandGenerator.create_api_group("advisories")
+
+
+class Sha256Digest(click.ParamType):
+    """A SHA-256 hex digest, lowercased.
+
+    The patch route only matches ``^[0-9a-f]{64}$`` (the spec's pattern): an
+    uppercase or malformed digest got an HTML 404, reported as "not found"
+    even for a patch that exists.
+    """
+
+    name = "sha256"
+
+    def convert(self, value, param, ctx):
+        digest = str(value).strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            self.fail(f"{value!r} is not a SHA-256 digest (64 hexadecimal characters).", param, ctx)
+        return digest
+
+
+for _param in advisories.commands["get_patch"].params:
+    if _param.name == "sha256":
+        _param.type = Sha256Digest()
 
 
 @override_auto_command(advisories, "get_advisories", help="list advisories")

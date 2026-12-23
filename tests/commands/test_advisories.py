@@ -590,3 +590,22 @@ class TestAdvisoriesPatchAndDownstreamCommands:
     def test_get_patches_help_lists_distributions(self):
         result = self._invoke(["get_patches", "--help"])
         assert "[debian|homebrew|ubuntu]" in result.output
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_get_patch_lowercases_the_digest(self, mock_print_output, mock_api_factory):
+        """The API only routes lowercase hex; an uppercase digest came back as an HTML 404."""
+        mock_api_factory.call.return_value = {}
+
+        result = self._invoke(["get_patch", "AB" * 32])
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["path_params"] == {"sha256": "ab" * 32}
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    def test_get_patch_rejects_a_malformed_digest(self, mock_api_factory):
+        result = self._invoke(["get_patch", "abc123"])
+
+        assert result.exit_code == 2
+        assert "64 hexadecimal characters" in result.output
+        mock_api_factory.call.assert_not_called()
