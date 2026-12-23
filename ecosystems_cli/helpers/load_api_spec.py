@@ -18,9 +18,9 @@ def _resolve_parameter_refs(spec: Dict[str, Any]) -> Dict[str, Any]:
     """Inline ``$ref`` entries in operation parameter lists.
 
     Specs may declare shared parameters under ``components/parameters`` and
-    reference them from operations. Command generation, handlers and the MCP
-    server read each parameter's ``name``/``in`` directly, so the references
-    are replaced with the definitions they point to.
+    reference them from operations. Command generation and handlers read each
+    parameter's ``name``/``in`` directly, so the references are replaced with
+    the definitions they point to.
     """
     if not isinstance(spec, dict):
         return spec

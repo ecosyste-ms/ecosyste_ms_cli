@@ -12,7 +12,6 @@ from ecosystems_cli.commands.diff import diff
 from ecosystems_cli.commands.docker import docker
 from ecosystems_cli.commands.issues import issues
 from ecosystems_cli.commands.licenses import licenses
-from ecosystems_cli.commands.mcp import mcp
 from ecosystems_cli.commands.opencollective import opencollective
 from ecosystems_cli.commands.packages import packages
 from ecosystems_cli.commands.parser import parser
@@ -112,9 +111,6 @@ COMMAND_REGISTRY = {
 # Register all high-level commands dynamically from the registry
 for api_name, command in COMMAND_REGISTRY.items():
     main.add_command(command)
-
-# Register MCP server command
-main.add_command(mcp)
 
 
 @main.command(name="version", help="Show the ecosystems CLI version and exit.")

@@ -21,7 +21,7 @@ Commands fall into two categories depending on how the PURL is consumed:
 2. **Passed through to the API** — the PURL is sent as a `purl` query
    parameter (or in a request body) and the API resolves it server-side.
    `lookup_purl`, `bulk_lookup_purls` and `bulk_lookup_packages` validate and
-   normalize the PURL first, in the CLI and the MCP server; see
+   normalize the PURL first; see
    [Error handling](#error-handling).
 
 The distinction matters for two things: precedence (below) and the ecosystem-vs-registry-name handling (below).
@@ -303,11 +303,6 @@ only the canonical form: `pkg:NPM/Lodash@4.17.21` is sent as
 PURL comes back with the `@` encoded: `pkg:npm/@babel/core` becomes
 `pkg:npm/%40babel/core`.
 
-The MCP server applies the same check to these operations, in both the
-per-operation tools (`packages_lookupPurl`, `packages_bulkLookupPurls`,
-`packages_bulkLookupPackages`) and the generic `packages_call` tool. An invalid
-PURL is returned as an error with the same message, and the API is not called.
-
 ### Missing required parameters
 
 ```bash
@@ -328,8 +323,7 @@ PURL parsing lives in `ecosystems_cli/helpers/purl_parser.py`:
 - `PASS_THROUGH_PURL_FIELDS` lists the operations that send PURLs to the API
   unchecked, and the query parameter or body field holding them. It is the one
   place to register such an operation: the command generator gives that option
-  the `PURL` type (`commands/purl_options.py`), and the MCP server runs tool
-  arguments through `normalize_purl_fields`. Tests check that every entry exists
+  the `PURL` type (`commands/purl_options.py`). Tests check that every entry exists
   in its spec and has a validating CLI option.
 
 For a scoped or namespaced PURL, the namespace and name are recombined with
