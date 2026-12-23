@@ -1445,6 +1445,30 @@ class TestPackagesCommands:
         result = self.runner.invoke(self.packages_group, ["lookup_package", "--help"])
         assert "--compact [BOOLEAN]" in result.output
 
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_get_registry_package_tags_with_purl(self, mock_print_output, mock_api_factory):
+        """Like its sibling registry/package commands, tags decomposes --purl into the path params."""
+        mock_api_factory.call.return_value = []
+
+        result = self.runner.invoke(
+            self.packages_group,
+            ["get_registry_package_tags", "--purl", "pkg:npm/%40babel/core", "--per-page", "2"],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["path_params"] == {
+            "registryName": "npmjs.org",
+            "packageName": "@babel/core",
+        }
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"per_page": 2}
+
+    def test_get_registry_package_tags_needs_purl_or_both_args(self):
+        result = self.runner.invoke(self.packages_group, ["get_registry_package_tags"], obj={"timeout": 20, "format": "json"})
+        assert result.exit_code != 0
+        assert "Either --purl or both REGISTRY_NAME and PACKAGE_NAME arguments are required" in result.output
+
 
 def test_every_pass_through_purl_field_has_a_validating_cli_option():
     """The CLI validates every PASS_THROUGH_PURL_FIELDS entry, for any API."""

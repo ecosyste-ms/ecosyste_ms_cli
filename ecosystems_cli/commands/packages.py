@@ -32,6 +32,7 @@ for _command in (
     "get_registry_package_versions",
     "get_registry_package_version_numbers",
     "get_registry_package_latest_version",
+    "get_registry_package_tags",
 ):
     attach_purl_option(
         packages,
