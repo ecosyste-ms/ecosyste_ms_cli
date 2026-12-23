@@ -132,7 +132,7 @@ def execute_api_call(
         result = api_factory.call(api_name, operation_id, **call_params)
 
         output_format = ctx.obj.get("format", DEFAULT_OUTPUT_FORMAT)
-        print_output(result, output_format, console=console, api_name=api_name)
+        print_output(result, output_format, console=console, api_name=api_name, operation_id=operation_id)
         # Machine formats stay quiet; humans reading a table get told there is more.
         next_page = getattr(api_factory, "last_next_page", None)
         if output_format == "table" and isinstance(next_page, int):

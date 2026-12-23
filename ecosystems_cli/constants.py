@@ -38,6 +38,19 @@ STYLE_RED = "red"
 STYLE_BOLD_RED = "bold red"
 STYLE_BLUE = "blue"
 
+# Table columns for operations whose rows the two-column default can't
+# convey, keyed by (api_name, operation_id). A downstream release only answers
+# "is this shipped version affected?" with its version and the affected flag.
+TABLE_COLUMNS = {
+    ("advisories", "getAdvisoryDownstreamReleases"): [
+        "distribution",
+        "package_name",
+        "version",
+        "upstream_version",
+        "affected",
+    ],
+}
+
 # Table Display Priority Fields
 PRIORITY_FIELDS = {
     "advisories": ["uuid", "title", "severity", "published_at", "cvss_score"],

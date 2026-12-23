@@ -609,3 +609,12 @@ class TestAdvisoriesPatchAndDownstreamCommands:
         assert result.exit_code == 2
         assert "64 hexadecimal characters" in result.output
         mock_api_factory.call.assert_not_called()
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_commands_tell_print_output_their_operation(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = []
+
+        self._invoke(["get_advisory_downstream_releases", "some-uuid"])
+
+        assert mock_print_output.call_args.kwargs["operation_id"] == "getAdvisoryDownstreamReleases"

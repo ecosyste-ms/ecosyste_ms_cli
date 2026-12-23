@@ -12,6 +12,7 @@ from ecosystems_cli.constants import (
     EMPTY_RESULTS_MESSAGE,
     MAX_SELECTED_FIELDS,
     PRIORITY_FIELDS,
+    TABLE_COLUMNS,
     TABLE_HEADER_STYLE,
 )
 from ecosystems_cli.helpers.flatten_dict import flatten_dict
@@ -197,14 +198,15 @@ def _select_table_fields(headers: list[str], api_name: Optional[str] = None) -> 
     return selector.select_fields(headers, api_name)
 
 
-def _format_table(data: Any, console: Console, api_name: Optional[str] = None) -> None:
+def _format_table(data: Any, console: Console, api_name: Optional[str] = None, operation_id: Optional[str] = None) -> None:
     """Format and print data as a rich table."""
     from rich.table import Table
 
     if isinstance(data, list) and len(data) > 0 and all(isinstance(item, dict) for item in data):
         # Select fields to display
         headers = list(data[0].keys())
-        selected_headers = _select_table_fields(headers, api_name)
+        columns = [c for c in TABLE_COLUMNS.get((api_name, operation_id), []) if c in headers]
+        selected_headers = columns or _select_table_fields(headers, api_name)
 
         # Create and populate table. overflow="fold" wraps long values (URLs,
         # ids) onto extra lines instead of truncating them with an ellipsis.
@@ -266,7 +268,13 @@ def _rows_of(data: Any) -> Any:
     return data
 
 
-def print_output(data: Any, format_type: str = DEFAULT_OUTPUT_FORMAT, console: Console = None, api_name: str = None):
+def print_output(
+    data: Any,
+    format_type: str = DEFAULT_OUTPUT_FORMAT,
+    console: Console = None,
+    api_name: str = None,
+    operation_id: str = None,
+):
     """Print data in the specified format.
 
     Args:
@@ -274,6 +282,8 @@ def print_output(data: Any, format_type: str = DEFAULT_OUTPUT_FORMAT, console: C
         format_type: One of 'table', 'json', 'tsv', or 'jsonl'
         console: Optional rich Console instance
         api_name: The API the data came from; picks the table columns
+        operation_id: The operation that returned the data; TABLE_COLUMNS can
+            name its table columns
     """
     if console is None:
         from rich.console import Console
@@ -285,6 +295,6 @@ def print_output(data: Any, format_type: str = DEFAULT_OUTPUT_FORMAT, console: C
     if formatter in (_format_table, _format_tsv):
         data = _rows_of(data)
     if formatter is _format_table:
-        formatter(data, console, api_name)
+        formatter(data, console, api_name, operation_id)
     else:
         formatter(data, console)

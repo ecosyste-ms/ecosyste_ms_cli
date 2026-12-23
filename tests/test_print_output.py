@@ -414,3 +414,38 @@ def test_a_record_with_other_list_fields_is_not_unwrapped(capsys):
     """Only a "results" list is an envelope; a package's maintainers list is part of the record."""
     print_output({"name": "express", "maintainers": [{"login": "a"}]}, format_type="tsv")
     assert capsys.readouterr().out.splitlines()[0].split("\t")[0] == "name"
+
+
+DOWNSTREAM_RELEASES = [
+    {"distribution": "debian", "package_name": "rust-h2", "version": "0.4.7-3", "upstream_version": "0.4.7", "affected": False},
+    {
+        "distribution": "ubuntu",
+        "package_name": "rust-h2",
+        "version": "0.3.24-1",
+        "upstream_version": "0.3.24",
+        "affected": True,
+    },
+]
+
+
+def _table_text(data, **kwargs):
+    from io import StringIO
+
+    output = StringIO()
+    print_output(data, format_type="table", console=Console(file=output, width=160), **kwargs)
+    return output.getvalue()
+
+
+def test_downstream_releases_table_shows_version_and_affected():
+    """Two columns (distribution, package) made the releases indistinguishable and hid the answer."""
+    text = _table_text(DOWNSTREAM_RELEASES, api_name="advisories", operation_id="getAdvisoryDownstreamReleases")
+    header = next(line for line in text.splitlines() if "Distribution" in line)
+    for column in ("Distribution", "Package_name", "Version", "Upstream_version", "Affected"):
+        assert column in header
+    assert "0.3.24-1" in text and "True" in text
+
+
+def test_other_operations_keep_the_two_column_default():
+    text = _table_text(DOWNSTREAM_RELEASES, api_name="advisories", operation_id="getAdvisories")
+    header = next(line for line in text.splitlines() if "Distribution" in line)
+    assert "Affected" not in header
