@@ -12,7 +12,7 @@ setup:
 	$(BIN)/pre-commit install --install-hooks
 
 clean:
-	$(BIN)/pre-commit uninstall
+	if [ -x $(BIN)/pre-commit ]; then $(BIN)/pre-commit uninstall; fi
 	rm -rf $(VENV)
 	rm -rf *.egg-info
 	rm -rf dist
