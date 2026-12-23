@@ -7,11 +7,13 @@ class AdvisoriesOperationHandler(OperationHandler):
     """Handler for advisories API operations.
 
     The listing/lookup operations take only query parameters (handled by the
-    default behavior); ``getAdvisory`` and ``getSource`` map a single value onto
-    the path.
+    default behavior); the others map a single value onto the path.
     """
 
     OPERATION_PARAMS = {
         "getAdvisory": [("advisoryUUID", ["advisoryuuid"])],
+        "getAdvisoryRelatedPackages": [("advisoryUUID", ["advisoryuuid"])],
+        "getAdvisoryDownstreamReleases": [("advisoryUUID", ["advisoryuuid"])],
+        "getPatch": [("sha256", ["sha256"])],
         "getSource": [("sourceKind", ["sourcekind"])],
     }

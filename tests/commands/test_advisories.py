@@ -457,7 +457,7 @@ class TestAdvisoriesCommands:
 
 
 class TestLookupAdvisoriesValidation:
-    """One of --purl/--repository-url is required, validated locally."""
+    """One of --purl/--repository-url/--cpe is required, validated locally."""
 
     def setup_method(self):
         self.runner = CliRunner()
@@ -465,11 +465,26 @@ class TestLookupAdvisoriesValidation:
 
         self.advisories_group = advisories
 
-    def test_neither_purl_nor_repository_url_is_usage_error(self):
+    def test_no_lookup_option_is_usage_error(self):
         result = self.runner.invoke(self.advisories_group, ["lookup_advisories"], obj={"timeout": 20, "format": "json"})
 
         assert result.exit_code == 2
-        assert "One of --purl or --repository-url is required." in result.output + result.stderr
+        assert "One of --purl, --repository-url or --cpe is required." in result.output + result.stderr
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_cpe_alone_is_enough(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = []
+        cpe = "cpe:2.3:a:argoproj:argo_workflows:4.0.6:*:*:*:*:go:*:*"
+
+        result = self.runner.invoke(
+            self.advisories_group,
+            ["lookup_advisories", "--cpe", cpe],
+            obj={"timeout": 20, "format": "json"},
+        )
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"cpe": cpe}
 
     @mock.patch("ecosystems_cli.commands.execution.api_factory")
     @mock.patch("ecosystems_cli.commands.execution.print_output")
@@ -485,3 +500,70 @@ class TestLookupAdvisoriesValidation:
         assert result.exit_code == 0
         query = mock_api_factory.call.call_args.kwargs["query_params"]
         assert query == {"purl": "pkg:npm/lodash", "repository_url": "https://github.com/x/y"}
+
+
+class TestAdvisoriesPatchAndDownstreamCommands:
+    """Operations added with the downstream patches API."""
+
+    def setup_method(self):
+        self.runner = CliRunner()
+        from ecosystems_cli.commands.advisories import advisories
+
+        self.advisories_group = advisories
+
+    def _invoke(self, args):
+        return self.runner.invoke(self.advisories_group, args, obj={"timeout": 20, "format": "json"})
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_get_patches_passes_filters_as_query_params(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = []
+
+        result = self._invoke(["get_patches", "--purl", "pkg:cargo/h2", "--distribution", "debian", "--per-page", "10"])
+
+        assert result.exit_code == 0, result.output
+        mock_api_factory.call.assert_called_once_with(
+            "advisories",
+            "getPatches",
+            path_params={},
+            query_params={"purl": "pkg:cargo/h2", "distribution": "debian", "per_page": 10},
+            timeout=mock.ANY,
+            mailto=mock.ANY,
+            base_url=mock.ANY,
+        )
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_get_patch_maps_sha256_to_path(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = {}
+        sha256 = "a" * 64
+
+        result = self._invoke(["get_patch", sha256])
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.args == ("advisories", "getPatch")
+        assert mock_api_factory.call.call_args.kwargs["path_params"] == {"sha256": sha256}
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {}
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_get_advisory_related_packages_maps_uuid_to_path(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = []
+
+        result = self._invoke(["get_advisory_related_packages", "some-uuid"])
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.args == ("advisories", "getAdvisoryRelatedPackages")
+        assert mock_api_factory.call.call_args.kwargs["path_params"] == {"advisoryUUID": "some-uuid"}
+
+    @mock.patch("ecosystems_cli.commands.execution.api_factory")
+    @mock.patch("ecosystems_cli.commands.execution.print_output")
+    def test_get_advisory_downstream_releases_maps_uuid_and_paging(self, mock_print_output, mock_api_factory):
+        mock_api_factory.call.return_value = []
+
+        result = self._invoke(["get_advisory_downstream_releases", "some-uuid", "--page", "2"])
+
+        assert result.exit_code == 0, result.output
+        assert mock_api_factory.call.call_args.args == ("advisories", "getAdvisoryDownstreamReleases")
+        assert mock_api_factory.call.call_args.kwargs["path_params"] == {"advisoryUUID": "some-uuid"}
+        assert mock_api_factory.call.call_args.kwargs["query_params"] == {"page": 2}

@@ -18,6 +18,86 @@ externalDocs:
 servers:
 - url: https://advisories.ecosyste.ms/api/v1
 paths:
+  "/patches":
+    get:
+      summary: List downstream patches
+      operationId: getPatches
+      tags:
+      - patches
+      description: Patches that distributions apply on top of upstream source. Each
+        SHA-256 appears once. All filters apply to the same declaration, and only
+        matching declarations are returned.
+      parameters:
+      - name: purl
+        in: query
+        schema:
+          type: string
+        description: A registry package (pkg:cargo/h2), matched through its repository
+          URL, with an optional upstream version. Also accepts pkg:github, pkg:deb/debian,
+          pkg:deb/ubuntu and pkg:brew.
+      - name: repository_url
+        in: query
+        schema:
+          type: string
+        description: Upstream repository the downstream release declares
+      - name: advisory
+        in: query
+        schema:
+          type: string
+        description: Advisory identifier or any of its aliases named by a declaration
+      - name: distribution
+        in: query
+        schema:
+          type: string
+          enum:
+          - debian
+          - homebrew
+          - ubuntu
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: per_page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 100
+      responses:
+        '200':
+          description: Matching patches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Patch"
+        '400':
+          description: Invalid PURL
+  "/patches/{sha256}":
+    get:
+      summary: Get a patch with all downstream declarations
+      operationId: getPatch
+      tags:
+      - patches
+      parameters:
+      - name: sha256
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+      responses:
+        '200':
+          description: One patch
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Patch"
+        '404':
+          description: No release declares a patch with this digest
   "/advisories":
     get:
       summary: list advisories
@@ -27,7 +107,8 @@ paths:
       parameters:
       - name: ecosystem
         in: query
-        description: Ecosystem to filter by
+        description: Ecosystem to filter by. Alpine covers source packages from the
+          3.23 release.
         required: false
         schema:
           type: string
@@ -58,7 +139,7 @@ paths:
           type: string
       - name: source
         in: query
-        description: Source to filter by (e.g. github, erlef, cpansa)
+        description: Source to filter by (e.g. github, erlef, cpansa, osv)
         required: false
         schema:
           type: string
@@ -138,19 +219,34 @@ paths:
                   "$ref": "#/components/schemas/Package"
   "/advisories/lookup":
     get:
-      summary: lookup advisories by Package URL (PURL) or repository URL
+      summary: Look up advisories by PURL, repository URL or CPE
       operationId: lookupAdvisories
-      description: Lookup security advisories for a package using Package URL (PURL)
-        specification or by source repository URL. One of purl or repository_url must
-        be provided. Results are deduplicated by CVE identifier.
+      description: Supply at least one of purl, repository_url or cpe. When several
+        are supplied, the lookup uses the first in that order. Results are deduplicated
+        by CVE identifier.
       tags:
       - advisories
       parameters:
       - name: purl
         in: query
-        description: 'Package URL (PURL) to lookup advisories for. Format: pkg:type/namespace/name@version.
-          When a version is provided, only advisories with a matching affected range
-          are returned.'
+        description: Package URL in the form pkg:type/namespace/name@version. The
+          namespace and version are optional. An unversioned PURL also finds OSV advisories
+          linked through a CPE and a matching published repository. A versioned PURL
+          requires a matching affected package range. Alpine APK lookups cover the
+          3.23 release. A distro qualifier for another Alpine release returns HTTP
+          400. For releases in org.webjars.npm, results also include npm advisories
+          affecting the release identified by the package.json in the JAR on Google’s
+          Maven Central mirror. For a generic PURL, use a Repology project name or
+          supply its repository in the vcs_url qualifier. Versioned generic lookups
+          use NVD or Anchore exact versions or dotted numeric bounds for the named
+          product when the configuration has no additional requirements. They can
+          also match a registry advisory when the package name, upstream repository
+          and published release agree. Subpaths and other qualifiers are unsupported
+          for generic PURLs. For Conda, supply a channel (conda-forge, bioconda or
+          pytorch). Another channel returns HTTP 400. Results include PyPI advisories
+          for distributions in any matching Conda build. The optional build qualifier
+          selects build-specific mappings. Mappings shared by all observed builds
+          apply at release level.
         required: false
         schema:
           type: string
@@ -162,9 +258,20 @@ paths:
         schema:
           type: string
         example: https://github.com/rails/rails
+      - name: cpe
+        in: query
+        description: |
+          Supply a CPE 2.3 formatted name with a vendor and product. An exact version matches package advisories whose affected range includes that version. Use `*` in the version field to look up all versions. With an unrestricted version and target, results can also include advisories for mapped repositories.
+
+          Supported target software values are `go`, `node.js`, `nodejs`, `python`, `ruby`, `rust`, `java`, `debian` and `ubuntu`. Use the corresponding distribution target when looking up a Debian or Ubuntu package version. Use `*` or `-` for an unrestricted target and for the update, edition, language, software edition, hardware and other fields.
+        required: false
+        schema:
+          type: string
+        example: cpe:2.3:a:argoproj:argo_workflows:4.0.6:*:*:*:*:go:*:*
       responses:
         200:
-          description: List of advisories for the specified package or repository
+          description: Matching advisories. An empty array means the lookup found
+            no matches, including when the CPE has no known product mapping.
           content:
             application/json:
               schema:
@@ -172,7 +279,8 @@ paths:
                 items:
                   "$ref": "#/components/schemas/Advisory"
         400:
-          description: Bad Request - Invalid or missing parameter
+          description: Missing lookup parameter, invalid input or unsupported CPE
+            restriction.
           content:
             application/json:
               schema:
@@ -180,7 +288,7 @@ paths:
                 properties:
                   error:
                     type: string
-                    example: purl or repository_url parameter is required
+                    example: Unsupported CPE target software
   "/advisories/{advisoryUUID}":
     get:
       summary: get an advisory by uuid
@@ -201,6 +309,95 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Advisory"
+  "/advisories/{advisoryUUID}/related_packages":
+    get:
+      summary: List packages related to an advisory
+      operationId: getAdvisoryRelatedPackages
+      tags:
+      - advisories
+      parameters:
+      - name: advisoryUUID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: Potentially affected packages. A cpe match links the product
+            and repository in an OSV Git range to a package that publishes the same
+            repository.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    ecosystem:
+                      type: string
+                    name:
+                      type: string
+                    purl:
+                      type: string
+                      nullable: true
+                    registry_url:
+                      type: string
+                      nullable: true
+                    name_match:
+                      type: boolean
+                      nullable: true
+                    repo_fork:
+                      type: boolean
+                      nullable: true
+                    match_kind:
+                      type: string
+                      nullable: true
+                    repo_package_count:
+                      type: integer
+                      nullable: true
+  "/advisories/{advisoryUUID}/downstream_releases":
+    get:
+      summary: list downstream releases of the advisory's packages
+      operationId: getAdvisoryDownstreamReleases
+      tags:
+      - advisories
+      description: Distribution releases that name one of the advisory's packages
+        as their upstream, at any version. `affected` says whether the upstream version
+        a release ships is in the advisory's affected range.
+      parameters:
+      - name: advisoryUUID
+        in: path
+        required: true
+        schema:
+          type: string
+        description: uuid of the advisory
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: per_page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                  - "$ref": "#/components/schemas/PatchRelease"
+                  - type: object
+                    properties:
+                      affected:
+                        type: boolean
+                      patches_count:
+                        type: integer
+                        description: Patches the release carries
   "/sources":
     get:
       summary: list advisory sources
@@ -228,7 +425,7 @@ paths:
         schema:
           type: string
         required: true
-        description: kind of the source (e.g. github, erlef, cpansa)
+        description: kind of the source (e.g. github, erlef, cpansa, osv)
       responses:
         200:
           description: OK
@@ -238,6 +435,127 @@ paths:
                 "$ref": "#/components/schemas/Source"
 components:
   schemas:
+    Patch:
+      type: object
+      properties:
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Digest of the exact patch bytes
+        byte_size:
+          type: integer
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: Fields from the patch preamble, such as Subject, Origin, Forwarded
+            and Applied-Upstream
+        api_url:
+          type: string
+          format: uri
+        html_url:
+          type: string
+          format: uri
+        download_url:
+          type: string
+          format: uri
+          description: Original bytes
+        occurrences:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              position:
+                type: integer
+                description: Order in which the release applies it
+              source_url:
+                type: string
+                format: uri
+              html_url:
+                type: string
+                format: uri
+              advisory_ids:
+                type: array
+                items:
+                  type: string
+              advisory_roles:
+                type: object
+                additionalProperties:
+                  type: string
+                  enum:
+                  - explicit_fix
+                  - patch_name
+                  - context
+              declaration:
+                type: object
+                description: How the release declares the patch and which fields mention
+                  each advisory
+              release:
+                "$ref": "#/components/schemas/PatchRelease"
+        referenced_advisories:
+          type: array
+          items:
+            type: object
+            properties:
+              uuid:
+                type: string
+              url:
+                type: string
+                nullable: true
+              withdrawn_at:
+                type: string
+                format: date-time
+                nullable: true
+              matched_identifiers:
+                type: array
+                items:
+                  type: string
+              api_url:
+                type: string
+                format: uri
+              html_url:
+                type: string
+                format: uri
+    PatchRelease:
+      type: object
+      properties:
+        distribution:
+          type: string
+        package_name:
+          type: string
+        version:
+          type: string
+        upstream_version:
+          type: string
+          nullable: true
+          description: Upstream version the release is based on
+        repository_url:
+          type: string
+          nullable: true
+          description: Upstream repository the release declares
+        upstream_ecosystem:
+          type: string
+          nullable: true
+          description: Registry of the package the release was built from, when its
+            packaging names one
+        upstream_package_name:
+          type: string
+          nullable: true
+        upstream_purl:
+          type: string
+          nullable: true
+          example: pkg:cargo/h2
+        source_url:
+          type: string
+          format: uri
+        imported_at:
+          type: string
+          format: date-time
+        package_url:
+          type: string
+          format: uri
     Advisory:
       type: object
       properties:
@@ -275,6 +593,12 @@ components:
             type: string
         repository_url:
           type: string
+        affected_repository_urls:
+          type: array
+          description: Repository URLs from OSV Git ranges and Repology and SCANOSS
+            mappings for products listed as vulnerable by NVD or an Anchore correction.
+          items:
+            type: string
         blast_radius:
           type: number
         packages:
