@@ -21,6 +21,12 @@ from ecosystems_cli.helpers.purl_parser import PASS_THROUGH_PURL_FIELDS
 # corrected here instead of editing the spec files.
 HELP_OVERRIDES = {
     ("advisories", "getAdvisory"): "get an advisory by uuid",
+    # Newer upstream summaries are capitalized; the rest of these groups isn't.
+    ("advisories", "getPatches"): "list downstream patches",
+    ("advisories", "getPatch"): "get a patch with all downstream declarations",
+    ("advisories", "getAdvisoryRelatedPackages"): "list packages related to an advisory",
+    ("packages", "searchPackages"): "search packages across registries",
+    ("packages", "getRegistryPackageTags"): "list Git tags for a package's repository",
     ("dependabot", "getRegistries"): "list registries",
     ("packages", "getRegistries"): "list registries",
     # The opencollective spec has no summaries, only terse descriptions

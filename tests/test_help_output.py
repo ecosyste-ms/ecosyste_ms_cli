@@ -136,3 +136,17 @@ def test_help_overrides_match_spec_operations():
 
     stale = [key for key in HELP_OVERRIDES if key[1] not in operations[key[0]]]
     assert stale == []
+
+
+def test_advisories_and_packages_help_is_lowercase():
+    """Upstream summaries of the newer operations are capitalized; these groups use lowercase help."""
+    from ecosystems_cli.commands.advisories import advisories
+    from ecosystems_cli.commands.packages import packages
+
+    capitalized = [
+        f"{group.name} {name}: {command.help}"
+        for group in (advisories, packages)
+        for name, command in group.commands.items()
+        if (command.help or "")[:1].isupper()
+    ]
+    assert capitalized == []
