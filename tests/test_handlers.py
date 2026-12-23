@@ -1,5 +1,7 @@
 """Tests for operation handlers and the handler factory."""
 
+import pytest
+
 from ecosystems_cli.commands.handlers import (
     DefaultOperationHandler,
     OperationHandlerFactory,
@@ -55,3 +57,35 @@ class TestBaseHandlerParamMapping:
         )
         assert path_params == {"registryName": "npmjs.org", "packageName": "lodash"}
         assert query_params == {"page": 2}
+
+
+def _spec_operations_with_path_params():
+    """Yield (api, operation_id, [path param names in path order]) for every vendored spec."""
+    from pathlib import Path
+
+    from ecosystems_cli.helpers.load_api_spec import load_api_spec
+
+    specs_dir = Path(__file__).resolve().parent.parent / "ecosystems_cli" / "apis"
+    for spec_file in sorted(specs_dir.glob("*.openapi.yaml")):
+        api = spec_file.name.split(".")[0]
+        spec = load_api_spec(api)
+        for path_item in spec.get("paths", {}).values():
+            for method, operation in path_item.items():
+                if method not in ("get", "post", "put", "patch", "delete"):
+                    continue
+                params = path_item.get("parameters", []) + operation.get("parameters", [])
+                names = [p["name"] for p in params if p.get("in") == "path"]
+                if names:
+                    yield api, operation["operationId"], names
+
+
+@pytest.mark.parametrize("api, operation_id, path_param_names", list(_spec_operations_with_path_params()))
+def test_every_spec_path_param_is_mapped_by_its_handler(api, operation_id, path_param_names):
+    """A path parameter missing from OPERATION_PARAMS would be sent as a query parameter.
+
+    The URL would keep its ``{placeholder}`` and the call would fail, so a spec
+    refresh that adds an operation with path parameters needs a handler entry.
+    """
+    handler = OperationHandlerFactory.get_handler(api)
+    mapped = [name for name, _ in handler.OPERATION_PARAMS.get(operation_id, [])]
+    assert sorted(mapped) == sorted(path_param_names)
